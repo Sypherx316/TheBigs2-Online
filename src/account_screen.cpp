@@ -46,7 +46,7 @@ const ImU32 kName = IM_COL32(232, 232, 232, 255);
 const ImU32 kQuiet = IM_COL32(154, 154, 154, 255);
 const ImU32 kBad = IM_COL32(240, 149, 149, 255);
 
-enum class Step { kList, kName, kPassword, kSwitching };
+enum class Step { kList, kName, kPassword, kSwitching, kElsewhere };
 
 // On-screen keyboard rows. The username keeps the online-name convention
 // (letters, digits, - and _); the password allows common symbols too, since
@@ -67,6 +67,13 @@ class AccountScreen final : public Dialog {
     chosen_ = 0;
     for (size_t i = 0; i < list_.size(); ++i) {
       if (Same(list_[i].user, current)) chosen_ = int(i);
+    }
+    if (openjam::Get().elsewhere) {
+      target_ = {current, openjam::Saved().password};
+      step_ = Step::kElsewhere;
+    } else if (const openjam::Status now = openjam::Get(); now.state == openjam::State::kSignedOut &&
+                                                          !now.error.empty()) {
+      message_ = current + ": " + now.error + " Use Add account to type it again.";
     }
   }
 
@@ -99,6 +106,7 @@ class AccountScreen final : public Dialog {
       case Step::kName:
       case Step::kPassword: DrawTyping(io, up, down, left, right, enter, back, erase_key); break;
       case Step::kSwitching: DrawSwitching(io); break;
+      case Step::kElsewhere: DrawElsewhere(io, left || up, right || down, enter || activate, back); break;
     }
   }
 
@@ -136,7 +144,12 @@ class AccountScreen final : public Dialog {
       accounts::Remember(dir_, target_.user, target_.password);
       Reload(target_.user);
       message_.clear();
+      if (from_elsewhere_) return Close();
       step_ = Step::kList;
+    } else if (status.elsewhere) {
+      message_.clear();
+      option_ = 0;
+      step_ = Step::kElsewhere;
     } else if (status.state == openjam::State::kSignedOut && !status.error.empty()) {
       message_ = status.error;
       step_ = came_from_add_ ? Step::kPassword : Step::kList;
@@ -157,7 +170,7 @@ class AccountScreen final : public Dialog {
         step_ = Step::kName;
       } else {
         const accounts::Saved& account = list_[size_t(chosen_)];
-        if (Same(account.user, openjam::Saved().user)) {
+        if (Same(account.user, openjam::Saved().user) && openjam::Get().state == openjam::State::kSignedIn) {
           Close();  // already this one
         } else {
           came_from_add_ = false;
@@ -328,6 +341,53 @@ class AccountScreen final : public Dialog {
       Text(dl, fit, th::Face::kText, 16, 640, 664, kQuiet, "Keyboard: type, Enter goes on, Esc goes back");
   }
 
+  // ---------------------------------------------------------------- In use on another device
+
+  void DrawElsewhere(ImGuiIO& io, bool prev, bool next, bool select, bool back) {
+    const bool in_match = openjam::Get().elsewhere_in_match;
+    // In a match it can't be taken: only try again (once it ends) or stay offline.
+    const int options = in_match ? 2 : 3;
+    option_ = (std::min)(option_, options - 1);
+    if (prev) option_ = (option_ + options - 1) % options;
+    if (next) option_ = (option_ + 1) % options;
+    if (back) return Close();  // offline
+    if (select) {
+      const int action = in_match ? option_ + 1 : option_;  // 0 here, 1 again, 2 offline
+      if (action == 2) return Close();
+      from_elsewhere_ = true;
+      step_ = Step::kSwitching;
+      if (action == 0)
+        openjam::PlayHere();
+      else
+        openjam::SignIn(Target());
+      return;
+    }
+
+    const Fit fit = StageFit(io.DisplaySize);
+    ImDrawList* dl = Background(io);
+    Text(dl, fit, th::Face::kDisplay, 34, 640, 150, kName, "THIS ACCOUNT IS ALREADY PLAYING");
+    Text(dl, fit, th::Face::kText, 20, 640, 220, kQuiet,
+         target_.user + (in_match ? " is in a match on another device." : " is in use on another device."));
+    const char* const labels[3] = {"Play here", "Try again", "Play offline"};
+    constexpr float kW = 260, kGap = 30;
+    float x = 640.0f - (float(options) * (kW + kGap) - kGap) * 0.5f;
+    for (int i = 0; i < options; ++i, x += kW + kGap) {
+      const bool here = i == option_;
+      Box(dl, fit, x, 320, x + kW, 400, here);
+      Text(dl, fit, th::Face::kDisplay, 24, x + kW * 0.5f, 345, here ? kName : kQuiet,
+           labels[in_match ? i + 1 : i]);
+    }
+    Text(dl, fit, th::Face::kText, 16, 640, 640, kQuiet,
+         Ps5Profile() ? "Cross: choose     Circle: play offline" : "A / Enter: choose     B / Esc: play offline");
+  }
+
+  openjam::Account Target() const {
+    openjam::Account account = openjam::Saved();
+    account.user = target_.user;
+    account.password = target_.password;
+    return account;
+  }
+
   // ---------------------------------------------------------------- Switching wait
 
   void DrawSwitching(ImGuiIO& io) {
@@ -368,7 +428,8 @@ class AccountScreen final : public Dialog {
   accounts::Saved target_;
   Step step_ = Step::kList;
   int chosen_ = 0, osk_r_ = 1, osk_c_ = 0;
-  bool caps_ = false, came_from_add_ = false;
+  bool caps_ = false, came_from_add_ = false, from_elsewhere_ = false;
+  int option_ = 0;
   std::string typed_, name_, message_, forget_;
   double forget_until_ = 0.0;
   ImGuiGamepads gamepads_;
