@@ -29,8 +29,21 @@ newest log with a problem report.
 - Host render targets (`render_target_path_vulkan = "host"`). The desktop's `"fsi"` depends on the
   fragment shader interlock, which the console's driver has no tests of. A settings file from an
   earlier build is switched once.
-- No online play for now: the main menu has no ONLINE entry.
+- Online play: see below.
 - Recomp Settings, Achievements lists them all with what is unlocked.
+
+## Online play
+
+- Set up `config/openjam_online.ini` in the title's folder. `server` must be a numeric IP address:
+  the console build resolves numbers only, not host names.
+- The voice chat uses the controller's microphone path through `sceAudioIn`.
+- Build note: PS5_Vulkan's `tools/radv-link.sh` forces `getaddrinfo` and `freeaddrinfo` to the
+  SDK's versions, which always fail. Remove those two names from its `--defsym` list before
+  building, or the console never reaches the server.
+
+Tested on one console with firmware 11.60, on the same network as the PC, partly with earlier
+builds: connecting to the server, player picture, account switching, voice with a PC, hosting a
+full match and joining a PC's match. Not tested: joining over the internet.
 
 ## Build
 

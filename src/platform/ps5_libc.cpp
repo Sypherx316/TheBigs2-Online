@@ -18,6 +18,10 @@
 #include <cstring>
 #include <ctime>
 
+#include <arpa/inet.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
 #include <unistd.h>
 
 extern "C" {
@@ -105,6 +109,60 @@ long pathconf(const char *, int name) {
     errno = EINVAL;
     return -1;
   }
+}
+
+// getaddrinfo/freeaddrinfo: both the stock libc one and the SDK's own
+// ps5_getaddrinfo are routed to a system module a title cannot load, so they
+// always return EAI_FAIL, even for a numeric address (measured on console:
+// code 4 for "203.0.113.5"). Every caller in this game only ever resolves
+// a literal IPv4 address or "localhost" (never a real hostname), so this
+// parses that itself instead of going through that module. ai_family must be
+// unset or AF_INET; a real hostname still fails, as before this replaced it.
+int getaddrinfo(const char *node, const char *service, const struct addrinfo *hints,
+                struct addrinfo **result) {
+  if (hints && hints->ai_family != AF_INET && hints->ai_family != AF_UNSPEC)
+    return EAI_FAMILY;
+  if (!node)
+    return EAI_NONAME;
+  unsigned a = 0, b = 0, c = 0, d = 0;
+  char extra = 0;
+  if (std::strcmp(node, "localhost") == 0) {
+    a = 127;
+    d = 1;
+  } else if (std::sscanf(node, "%u.%u.%u.%u%c", &a, &b, &c, &d, &extra) != 4 || a > 255 || b > 255 ||
+             c > 255 || d > 255) {
+    return EAI_NONAME;
+  }
+  long port = 0;
+  if (service && *service) {
+    char *end = nullptr;
+    port = std::strtol(service, &end, 10);
+    if (!end || *end || port < 0 || port > 65535)
+      return EAI_SERVICE;
+  }
+  auto *storage = static_cast<unsigned char *>(std::malloc(sizeof(addrinfo) + sizeof(sockaddr_in)));
+  if (!storage)
+    return EAI_MEMORY;
+  auto *info = reinterpret_cast<addrinfo *>(storage);
+  auto *addr = reinterpret_cast<sockaddr_in *>(storage + sizeof(addrinfo));
+  std::memset(info, 0, sizeof(*info));
+  std::memset(addr, 0, sizeof(*addr));
+  addr->sin_family = AF_INET;
+  addr->sin_port = htons(uint16_t(port));
+  addr->sin_addr.s_addr = htonl((a << 24) | (b << 16) | (c << 8) | d);
+  info->ai_family = AF_INET;
+  info->ai_socktype = hints && hints->ai_socktype ? hints->ai_socktype : SOCK_STREAM;
+  info->ai_protocol = hints && hints->ai_protocol
+                           ? hints->ai_protocol
+                           : (info->ai_socktype == SOCK_DGRAM ? IPPROTO_UDP : IPPROTO_TCP);
+  info->ai_addrlen = sizeof(*addr);
+  info->ai_addr = reinterpret_cast<sockaddr *>(addr);
+  *result = info;
+  return 0;
+}
+
+void freeaddrinfo(addrinfo *result) {
+  std::free(result);
 }
 }
 

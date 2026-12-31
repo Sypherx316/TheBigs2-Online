@@ -13,6 +13,7 @@
 #include <rex/kernel/guest_memory.h>
 #include <rex/kernel/title_runtime.h>
 #include <rex/logging/log_category.h>
+#include <rex/memory/virtual_memory.h>
 
 #include "app_services.h"
 
@@ -247,6 +248,11 @@ void Database::Write(std::vector<uint8_t>& file, int player, const Stats& s) con
 }
 
 bool Database::Save(const std::vector<std::pair<int, Stats>>& changes, std::string* message) {
+  // Onto the file as it is now: the settings window and the game's own pages
+  // (native_players.cpp) each keep a copy.
+  if (std::vector<uint8_t> now = ReadFile(path_);
+      now.size() == saved_.size() && FindRecords(now) == FindRecords(saved_))
+    saved_ = std::move(now);
   std::vector<uint8_t> file = saved_;
   for (const auto& [player, stats] : changes) Write(file, player, stats);
   std::error_code ec;
@@ -295,7 +301,24 @@ int Database::ApplyToGame(const std::vector<std::pair<int, Stats>>& changes) {
     if (!span) continue;
     uint8_t* p = reinterpret_cast<uint8_t*>(span->data());
     const size_t size = span->size();
+    // A span's pages aren't all backed by memory: read only the runs that are.
+    size_t end = 0;
     for (size_t i = 0; i < kStep && i + kObjectSize <= size; i += 4) {
+      if (i + kObjectSize > end) {
+        for (end = std::max(end, i & ~size_t(0xFFF)); end < size;) {
+          size_t length = 0;
+          rex::memory::PageAccess access{};
+          if (!rex::memory::QueryProtect(p + end, length, access) || !length ||
+              access == rex::memory::PageAccess::kNoAccess)
+            break;
+          end += length;
+        }
+        if (i + kObjectSize > end) {  // on to the next page
+          i = (std::max(i, end) | 0xFFF) - 3;
+          end = 0;
+          continue;
+        }
+      }
       if (p[i] != 0x82 || BE32(p + i) != kObjectVtable1 || BE32(p + i + 4) != kObjectVtable2) continue;
       uint8_t* object = p + i;
       const uint32_t id = BE16(object + 8);

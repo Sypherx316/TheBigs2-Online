@@ -10,9 +10,10 @@
 // peer-to-peer code does the rest. Ported from MatRanc's online fork
 // (github.com/MatRanc/The-Bigs-2-Recompiled, branch online, docs/ONLINE.md).
 //
-// Nothing here is on until the player picks Host or Join in the prompt that
-// ONLINE (the game's XBOX LIVE entry) on the main menu opens (online_menu.cpp); from then on, for the
-// rest of the run, the profile counts as signed in to Xbox Live.
+// Nothing here is on until the player picks ONLINE (the game's XBOX LIVE entry)
+// on the main menu (online_menu.cpp); from then on, for the rest of the run,
+// the profile counts as signed in to Xbox Live. Each Search joins a friend's
+// open game (openjam.h), or hosts when there is none.
 //
 // Network: TCP 51000 (Game Room, the host listens) and UDP 1795 (the lockstep
 // link, both ways; 1796 for the second instance on one PC).
@@ -20,6 +21,8 @@
 #pragma once
 
 #include <cstdint>
+
+#include <rex/platform.h>
 #include <string>
 #include <vector>
 
@@ -30,6 +33,13 @@ namespace tb2::online {
 enum class Role { kNone, kHost, kJoin };
 
 inline constexpr uint16_t kSessionPort = 51000;  // TCP, Game Room
+// Where a host's game really listens. The PS5 refuses to bind 51000, so there it listens elsewhere
+// and joiners reach it through the relay, which connects to this port.
+#if REX_PLATFORM_PS5
+inline constexpr uint16_t kHostPort = 11100;
+#else
+inline constexpr uint16_t kHostPort = kSessionPort;
+#endif
 inline constexpr uint16_t kGamePort = 1795;      // UDP, lockstep input
 inline constexpr size_t kMaxNameLength = 8;      // the Game Room shows 8 characters
 
@@ -48,6 +58,12 @@ void Start(Role role, const std::string& name, uint32_t peer_ip);
 // start a Live sign-in of its own that never ends). False if it isn't there
 // yet.
 bool SignIn(PPCContext& ctx, uint8_t* base);
+
+// True while the in-match lockstep link is up (any thread).
+bool MatchLinkUp();
+
+// A connection message the game asked for (80014 lost, 80031 the other left).
+void LinkMessage(uint32_t id);
 
 // "" if the name can be used, else why not.
 std::string CheckName(const std::string& name);

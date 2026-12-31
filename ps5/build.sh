@@ -35,10 +35,13 @@ need "$root/game/default.xex" "your own copy of the game"
 
 # SDL and FFmpeg point at upstream; their PS5 changes are patches, each applied once.
 apply_patch() { # repo-dir patch
-    git -C "$1" apply --check -R "$2" 2> /dev/null && return
+    git -C "$1" apply --check -R "${@:3}" "$2" 2> /dev/null && return
     git -C "$1" apply --whitespace=nowarn "$2"
 }
-apply_patch "$rexsdk/thirdparty/sdl3" "$rexsdk/tools/patches/sdl-ps5.patch"
+mic=src/audio/ps5/SDL_ps5audio.c  # replaced below by ps5/SDL_ps5audio.c (voice input)
+apply_patch "$rexsdk/thirdparty/sdl3" "$rexsdk/tools/patches/sdl-ps5.patch" --exclude="$mic"
+cmp -s "$root/ps5/SDL_ps5audio.c" "$rexsdk/thirdparty/sdl3/$mic" || cp "$root/ps5/SDL_ps5audio.c" "$rexsdk/thirdparty/sdl3/$mic"
+apply_patch "$rexsdk" "$root/ps5/sdk-nbio.patch"  # sockets that do not wait
 apply_patch "$rexsdk/thirdparty/FFmpeg" "$rexsdk/tools/patches/ffmpeg-ps5.patch"
 
 build=$root/out/build/ps5

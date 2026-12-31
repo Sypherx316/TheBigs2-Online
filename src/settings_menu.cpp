@@ -62,6 +62,14 @@ struct Item {
   const char* glyph = nullptr;  // controller button drawn before the label
 };
 
+// The SDK switches fullscreen on its own when the setting changes; the window's
+// size and the exclusive mode are ours to apply, after that switch.
+void ApplyWindowSetting(std::string_view key) {
+  if (key == "fullscreen" || key == "fullscreen_exclusive" || key == "display_resolution" ||
+      key == "display_refresh_rate")
+    PostToUI([] { ApplyDisplaySettings(true); });
+}
+
 std::vector<Choice> OnOff() { return {{"true", "On"}, {"false", "Off"}}; }
 
 // What to call a screen of this shape. There is no single "21:9": 3440x1440 is
@@ -99,11 +107,42 @@ std::vector<Item> Items() {
   const bool ps = PlayStationIcons();
   std::vector<Item> items = {
       {"fullscreen", "Display", "Fullscreen", "Fullscreen, or a window.", Kind::kChoice, OnOff(),
-       "true"},
+       "true", true},
       {"fullscreen_exclusive", "Display", "Fullscreen kind",
        "Borderless uses the desktop's resolution and refresh rate; exclusive switches the "
        "monitor to the mode below.",
-       Kind::kChoice, {{"false", "Borderless"}, {"true", "Exclusive"}}, "false"},
+       Kind::kChoice, {{"false", "Borderless"}, {"true", "Exclusive"}}, "false", true},
+      {"avatar_player", "Display", "Player picture",
+       "Your photo in the online screens, instead of the \"?\". Shows the next time the game "
+       "starts.",
+       Kind::kChoice,
+       {{"\"0\"", "None"},
+        {"\"5406\"", "Derek Jeter"},
+        {"\"5275\"", "Alex Rodriguez"},
+        {"\"6619\"", "Albert Pujols"},
+        {"\"7437\"", "Ryan Howard"},
+        {"\"7290\"", "Prince Fielder"},
+        {"\"5909\"", "David Ortiz"},
+        {"\"5132\"", "Manny Ramirez"},
+        {"\"6679\"", "Josh Hamilton"},
+        {"\"7382\"", "David Wright"},
+        {"\"7066\"", "Jose Reyes"},
+        {"\"7488\"", "Hanley Ramirez"},
+        {"\"6132\"", "Carlos Beltran"},
+        {"\"5178\"", "Carlos Delgado"},
+        {"\"6441\"", "Johan Santana"},
+        {"\"5400\"", "Mariano Rivera"},
+        {"\"5737\"", "Vladimir Guerrero"},
+        {"\"5164\"", "Chipper Jones"},
+        {"\"7981\"", "Tim Lincecum"},
+        {"\"7062\"", "Joe Mauer"},
+        {"\"4680\"", "Ivan Rodriguez"},
+        {"\"7163\"", "Miguel Cabrera"},
+        {"\"7345\"", "Yadier Molina"},
+        {"\"6154\"", "Alfonso Soriano"},
+        {"\"2016\"", "Babe Ruth"},
+        {"\"2009\"", "Reggie Jackson"}},
+       "\"0\"", true},
       {"display_resolution", "Display", "Resolution",
        "Window size, or the monitor mode in exclusive fullscreen.", Kind::kChoice,
        {{"\"desktop\"", "Desktop"},
@@ -112,14 +151,14 @@ std::vector<Item> Items() {
         {"\"1920x1080\"", "1920x1080"},
         {"\"2560x1440\"", "2560x1440"},
         {"\"3840x2160\"", "3840x2160"}},
-       "\"desktop\""},
+       "\"desktop\"", true},
       {"display_refresh_rate", "Display", "Refresh rate",
        "Exclusive fullscreen only. Matches run at 30 fps (or 60): 60 or 120 Hz move the "
        "smoothest.",
        Kind::kChoice,
        {{"0", "Desktop rate"}, {"60", "60 Hz"}, {"120", "120 Hz"}, {"144", "144 Hz"},
         {"165", "165 Hz"}, {"240", "240 Hz"}},
-       "0"},
+       "0", true},
       {"monitor", "Display", "Monitor", "Monitor to open on.", Kind::kChoice,
        {{"0", "System default"}, {"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4"}}, "0"},
       {"cursor_timeout", "Display", "Mouse pointer",
@@ -174,12 +213,11 @@ std::vector<Item> Items() {
        Kind::kChoice, {{"\"original\"", "Original"}, {"\"daylight\"", "Daylight"}},
        "\"original\"", true},
       {"frame_rate", "Graphics", "Frame rate in matches",
-       ps5 ? "30 is the game's own. 60 is smoother and works well at 2x; it hasn't been tested "
-             "at 3x."
+       ps5 ? "30 is the game's own. 60 is smoother and works well at 2x. Online matches always "
+             "run at 30."
            : "30 is the game's own. 60 is smoother but needs a fast CPU and GPU (1x on the "
              "desktop); go back to 30 if it stutters. Online matches always run at 30.",
-       Kind::kChoice, {{"30", "30 fps"}, {"60", "60 fps"}}, "30",
-       true},
+       Kind::kChoice, {{"30", "30 fps"}, {"60", "60 fps"}}, "30", true},
       {"button_icons", "Controls", "Button icons",
        "The buttons shown in the game's prompts and menus, and here. Only the pictures and names "
        "change, not what the buttons do. Applies at once; the buttons over the bases and the "
@@ -317,6 +355,7 @@ class SettingsMenu final : public Dialog {
   }
 
   void RequestClose() { Close(); }
+  void ShowSection(std::string_view section) { section_ = section; }
 
  protected:
   // Drawn like the game's own menus (ui_theme.h): a slanted title band, the
@@ -340,6 +379,11 @@ class SettingsMenu final : public Dialog {
     }
     tabs.push_back(kAchievementsTab);
     const int tab_count = int(tabs.size());
+    if (!section_.empty()) {
+      const auto at = std::find(tabs.begin(), tabs.end(), section_);
+      if (at != tabs.end()) SelectTab(int(at - tabs.begin()));
+      section_ = {};
+    }
     if (!typing) {
       if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) || ImGui::IsKeyPressed(ImGuiKey_PageUp, false))
         SelectTab((tab_ + tab_count - 1) % tab_count);
@@ -735,6 +779,7 @@ class SettingsMenu final : public Dialog {
         // aspect_ratio drives three of the SDK presenter's settings and the
         // camera widening.
         if (std::string_view(item.key) == "aspect_ratio") ApplyAspectSettings();
+        ApplyWindowSetting(item.key);
       } else {
         // Not live, or live but back to automatic: the default is worked out
         // at startup, so say so instead of applying nothing silently.
@@ -763,6 +808,7 @@ class SettingsMenu final : public Dialog {
   bool first_frame_ = true;
   bool typing_was_active_ = false;
   int tab_ = 0;
+  std::string_view section_;  // the tab to open on
   ImGuiID focused_row_ = 0;  // last frame's (the gold band is drawn before the row)
   ImGuiGamepads gamepads_;
 };
@@ -785,11 +831,77 @@ void ToggleSettingsMenu() {
   });
 }
 
-void OpenSettingsMenu() {
+GameRow ReadSettingForGame(std::string_view key) {
+  GameRow row;
+  if (!g_state.initialized) return row;
+  const auto file = ReadConfigValues(g_state.config_path);
+  for (Item item : Items()) {
+    if (item.key != key) continue;
+    // The game has no "press a key": the two hotkeys are picked from the function keys
+    // (not F8 / F9, the render trace and RenderDoc keys).
+    if (key == "bind_quit" || key == "bind_settings_menu") {
+      item.kind = Kind::kChoice;
+      for (int f : {1, 2, 3, 4, 5, 6, 7, 10, 11, 12}) {
+        const std::string name = "F" + std::to_string(f);
+        item.choices.push_back({QuoteConfigString(name), name});
+      }
+    }
+    // Same for the keyboard's buttons: one key from a list (a hand-written value, such
+    // as two keys, stays selectable).
+    if (key.starts_with("keybind_")) {
+      item.kind = Kind::kChoice;
+      std::vector<std::string> names = {"Space", "Return", "Tab", "Backspace", "Semicolon",
+                                        "Quote", "Comma", "Period"};
+      for (char c = 'A'; c <= 'Z'; ++c) names.emplace_back(1, c);
+      for (char c = '0'; c <= '9'; ++c) names.emplace_back(1, c);
+      for (const char* arrow : {"Up", "Down", "Left", "Right"}) {
+        names.emplace_back(arrow);
+        names.push_back(std::string("Shift+") + arrow);
+      }
+      for (const std::string& n : names) item.choices.push_back({QuoteConfigString(n), n});
+    }
+    if (item.kind != Kind::kChoice) continue;
+    const auto it = file.find(item.key);
+    const std::string value = it != file.end() ? it->second : item.default_literal;
+    row.label = item.label;
+    // "A" alone says little as a row's name.
+    if (item.glyph && row.label.size() <= 2) row.label += " button";
+    for (const Choice& c : item.choices) {
+      if (c.literal == value) row.selected = row.values.size();
+      row.values.push_back(c.label);
+      row.literals.push_back(c.literal);
+    }
+    if (std::find(row.literals.begin(), row.literals.end(), value) == row.literals.end()) {
+      row.selected = row.values.size();  // a value written by hand stays selectable
+      row.values.push_back(Unquote(value));
+      row.literals.push_back(value);
+    }
+    break;
+  }
+  return row;
+}
+
+void SaveSettingFromGame(std::string_view key, std::string_view literal) {
   if (!g_state.initialized) return;
-  PostToUI([] {
+  for (const Item& item : Items()) {
+    if (item.key != key) continue;
+    SaveConfigValue(g_state.config_path, key,
+                    literal.empty() ? std::nullopt : std::optional<std::string>(literal));
+    if (item.live && !literal.empty()) {
+      ApplySettingText(key, Unquote(std::string(literal)));
+      if (key == "aspect_ratio") ApplyAspectSettings();
+      ApplyWindowSetting(key);
+    }
+    REXLOG_INFO("Game settings: {} = {}", key, literal);
+  }
+}
+
+void OpenSettingsMenu(std::string_view section) {
+  if (!g_state.initialized) return;
+  PostToUI([section] {
     if (!g_menu && !PromptOpen()) {
       g_menu = new SettingsMenu();
+      g_menu->ShowSection(section);
       ShowDialog(g_menu);
     }
   });

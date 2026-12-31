@@ -39,6 +39,7 @@ set(THEBIGS2_SOURCES
     src/achievement_list.cpp
     src/achievements_view.cpp
     src/app_services.cpp
+    src/avatar.cpp
     src/bink_video.cpp
     src/button_icons.cpp
     src/day_lighting.cpp
@@ -47,8 +48,20 @@ set(THEBIGS2_SOURCES
     src/renderdoc_capture.cpp
     src/settings.cpp
     src/main_menu_entry.cpp
+    src/native_options.cpp
+    src/native_players.cpp
     src/online.cpp
     src/online_menu.cpp
+    src/test_pad.cpp
+    src/openjam.cpp
+    src/accounts.cpp
+    src/account_screen.cpp
+    src/relay.cpp
+    src/social.cpp
+    src/game_font.cpp
+    src/voice.cpp
+    src/voice_core.cpp
+    src/gamertag_prompt.cpp
     src/player_db.cpp
     src/prompt.cpp
     src/player_editor.cpp

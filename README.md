@@ -9,6 +9,10 @@ dump). Ready-made builds are on the
 **[Releases](https://github.com/mdomangue26/The-Bigs-2-Recompiled/releases)** page; to build
 it yourself, see **[Building](docs/BUILDING.md)**.
 
+> This source tree adds, on top of those releases, native settings screens,
+> accounts, friends, chat rooms, voice, stats, leaderboards and a match relay.
+> The Releases do not include these; build from source to get them.
+
 ## Features
 
 - **Runs natively** on Linux (desktop and Steam Deck AppImages), Windows, and
@@ -27,14 +31,11 @@ it yourself, see **[Building](docs/BUILDING.md)**.
 - **Steam Deck build** with Deck-tuned defaults; works in Game Mode.
 - **Setup screen** on first launch: pick your disc image and it's extracted
   once. Works with mouse, keyboard, controller and touchscreen.
-- **Settings menu in the game's own style**: open it from **RECOMP SETTINGS**
-  on the main menu, with **F4**, or by holding **Back + Y** on a controller.
+- **Settings menu in the game's own style**: open each section from its button
+  on the game's **OPTIONS** menu, with **F4**, or by holding **Back + Y** on a controller.
 - **Online play** against a friend, over the internet or a home network:
-  **ONLINE** on the main menu lets you host a game or join one by IP
-  address (see [Online play](#online-play)).
-- **Achievements list**: the settings menu's Achievements tab shows every
-  achievement and what is unlocked, and the unlock pop-ups are larger.
-- **Main menu additions**: RECOMP SETTINGS and EXIT GAME at the bottom.
+  friends are your OpenJam friends (see [Online play](#online-play)).
+- **Main menu additions**: EXIT GAME at the bottom.
 - **Controller button remapping** and **keyboard controls**, both editable in
   the settings menu.
 - **PlayStation button icons** (optional): *Button icons* on the settings menu's
@@ -132,23 +133,23 @@ each other. Xbox Live is long gone; the port stands in for it, and the game's
 own peer-to-peer code does the rest. The game's Xbox Live menus and messages
 say "Online" instead.
 
-1. Both players: **ONLINE** on the main menu. Set your **player name** (up
-   to 8 letters or digits; the two names must differ).
-2. One player picks **HOST A GAME**. The page shows this computer's
-   addresses: give one to your friend. Then **START HOSTING**, and in the
-   game's menus **QUICK MATCH**, **SEARCH**, then **CREATE GAME** (X).
-3. The other picks **JOIN A GAME**, enters the host's address (keypad or
-   keyboard) and **CONNECT**s, then **QUICK MATCH** and **SEARCH**: the
-   host's Game Room comes up.
+1. Each player fills in `config/openjam_online.ini` (created on the first
+   run): `server`, `port`, `user`, `password`. The server is not built in; ask
+   whoever runs it for the address and an account.
+2. One player: **ONLINE**, **QUICK MATCH**, **SEARCH**, then **CREATE GAME** (X).
+3. The other: **ONLINE**, **QUICK MATCH**, **SEARCH**: the host's Game Room
+   comes up.
 4. Both press **A (Ready)**, then pick sides, teams and lineups as usual.
 
-Which address to use:
+**F8** (or **Back + X**) opens the SERVER OPENJAM window: friends, requests,
+invitations (they expire after 5 minutes), blocking, muting, private messages,
+chat rooms of up to 8 and voice. **R3** switches the microphone: on, listen
+only, off.
 
-| Setup | Address | Router |
-|---|---|---|
-| Same home network | The host's home address (e.g. `192.168.1.20`) | Nothing to do |
-| [Tailscale](https://tailscale.com) (or another VPN) on both computers, **recommended** over the internet | The host's Tailscale address (`100.x.y.z`) or machine name | Nothing to do |
-| Over the internet without a VPN | The host's public IP | The host forwards **TCP 51000** and **UDP 1795** to their computer |
+The port first connects to the host directly. If the host does not answer,
+the match goes through the server's relay, so port forwarding is normally not
+needed. Without an account, `join=<host's IP>` in that file joins that address
+(then the host must forward **TCP 51000** and **UDP 1795**).
 
 Good to know:
 
@@ -156,12 +157,11 @@ Good to know:
   `frame_rate` says.
 - Once you've opened ONLINE, the game counts as signed in to Xbox Live
   until you quit; offline modes still work as before.
-- Both players should run the same release. Linux against Linux has been
-  tested; Linux against Windows not yet.
-- Leaving works like on the console: the other player gets "Opponent has
-  exited match" and can host or join again without restarting.
-- Leaderboards, Lobby, roster downloads and gamer cards were Xbox Live
-  services and aren't supported.
+- Both players need the same build.
+- Match results, the stat card, leaderboards and the lobby come from the
+  server. A match that is not finished is reported to it.
+- Roster downloads and gamer cards were Xbox Live services and aren't
+  supported.
 - The two achievements that needed ranked Xbox Live matches are removed, and
   the other 35 still add up to 1000 G.
 
@@ -182,8 +182,7 @@ hand: every setting is listed in it with an explanation. The main ones:
 | `aspect_ratio` | `"16:9"` | On a screen that isn't 16:9: `"ultrawide"` widens the camera (21:9, 32:9), `"fill"` crops to fill, `"stretch"` distorts to fill |
 | `button_icons` | `"xbox"` | `"playstation"` shows Cross, Circle, Square, Triangle, L1, L2... in the game's prompts and menus |
 | `mnk_mode` | `true` | Keyboard plays as player 1 |
-| `online_name` | your user name | Online player name (the ONLINE screen saves it) |
-| `online_host` | | The host's address you last joined |
+| `online_name` | your user name | Online player name when there is no OpenJam account |
 
 Delete the file to get a fresh one with the defaults. For one run, any setting
 can also be given on the command line, as `--name=value`.
@@ -271,10 +270,10 @@ For jailbroken consoles, tested on a base PS5 with firmware 14.40. The download,
 
 It renders at 2x (2560x1440) with PlayStation buttons, and 60 fps in matches is
 an option that works well at 2x. Hold **Create + Triangle** for a second for the
-settings menu, or **Create + Options** for 2 seconds to quit. There is no online
-play on the PS5 yet.
+settings menu, or **Create + Options** for 2 seconds to quit. This branch adds online
+play on the PS5: see [docs/PS5.md](docs/PS5.md#online-play).
 
-More on installing, the defaults and building it: [docs/PS5.md](docs/PS5.md).
+More on installing, the defaults and building it: [docs/PS5.md](https://github.com/mdomangue26/The-Bigs-2-Recompiled/blob/ps5-port/docs/PS5.md).
 
 ## Editing players
 

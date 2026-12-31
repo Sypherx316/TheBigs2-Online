@@ -77,6 +77,11 @@ stub() {
 stub libSceAgc vendor/ps5/sdk/stubs/agc_canary_link_stub.c
 stub libSceAgcDriver vendor/ps5/sdk/stubs/agc_driver_canary_link_stub.c
 
+# Voice input: no SDK library either (ps5/audioin_stub.c).
+cc -std=c11 -O2 -fPIC -c "$(dirname "${BASH_SOURCE[0]}")/audioin_stub.c" -o "$work/link/obj/audioin_stub.o"
+"$sdk/bin/prospero-lld" --shared -soname libSceAudioIn.sprx \
+    -o "$work/link/stubs/libSceAudioIn.so" "$work/link/obj/audioin_stub.o"
+
 # shellcheck source=/dev/null
 source "$vulkan/tools/radv-link.sh"
 radv_link_recipe "$vulkan" "$sdk" "$archive" || exit 2
@@ -97,7 +102,12 @@ for name in getcwd realpath; do
 done
 # The libc names src/platform/ps5_libc.cpp defines stay local too: a
 # console module defines some of them, and a title publishes no exports.
-extra_local+=(pathconf ffs tempnam timegm backtrace_symbols fork setsid isatty)
+# getaddrinfo/freeaddrinfo: the SDK's own (ps5_getaddrinfo) and the stock libc
+# one are both routed to a system module a title cannot load, so both always
+# fail (EAI_FAIL) even for a numeric IP (confirmed on console); every caller
+# here only ever resolves a literal IPv4 address or "localhost", so our own
+# replacement parses that itself and never touches the module.
+extra_local+=(pathconf ffs tempnam timegm backtrace_symbols fork setsid isatty getaddrinfo freeaddrinfo)
 # A title must not exit(): it asks the shell to close it
 # (src/platform/ps5_title.cpp defines the wrappers).
 radv_link_flags+=(--wrap=exit --wrap=_exit --wrap=_Exit)
@@ -117,6 +127,7 @@ fi
     "$work/link/obj/app_crt.o" "${objects[@]}" \
     --start-group "${whole_archives[@]}" "${archives[@]}" --end-group \
     "$work/link/stubs/libSceAgc.so" "$work/link/stubs/libSceAgcDriver.so" \
+    "$work/link/stubs/libSceAudioIn.so" \
     "${radv_link_inputs[@]}" \
     --as-needed "$sdk"/target/lib/*.so
 
@@ -125,7 +136,8 @@ fi
 null_imports=$(comm -23 \
     <("$sdk/bin/llvm-nm" -D --undefined-only "$work/link/llvm-pie.elf" |
         awk '$1 == "U" { sub(/@.*/, "", $2); print $2 }' | sort -u) \
-    <(for library in "$sdk"/target/lib/*.so "$work/link/stubs/libSceAgc.so" "$work/link/stubs/libSceAgcDriver.so"; do
+    <(for library in "$sdk"/target/lib/*.so "$work/link/stubs/libSceAgc.so" "$work/link/stubs/libSceAgcDriver.so" \
+        "$work/link/stubs/libSceAudioIn.so"; do
         case ${library##*/} in libkernel_sys.so | libScePosixForWebKit.so) continue ;; esac
         "$sdk/bin/llvm-nm" -D --defined-only "$library" 2>/dev/null | awk '{ print $NF }'
     done | sort -u))
@@ -139,7 +151,8 @@ fi
 
 "$tool" link --in "$work/link/llvm-pie.elf" --out "$work/eboot.elf.new" \
     --stub-dir "$sdk/target/lib" --stub "$work/link/stubs/libSceAgc.so" \
-    --stub "$work/link/stubs/libSceAgcDriver.so" --module-sdk 0x02000009 \
+    --stub "$work/link/stubs/libSceAgcDriver.so" \
+    --stub "$work/link/stubs/libSceAudioIn.so" --module-sdk 0x02000009 \
     --companion-sdk 0x08050001 --file-name eboot.elf
 
 # The converter makes one code segment up to the last executable section, so code placed after the
