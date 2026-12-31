@@ -126,8 +126,8 @@ to set up on the router.
 ## Playing online
 
 Fill in `config/openjam_online.ini` (created on the first run) with `server`, `port`, `user`
-and `password`. The server is private and is **not part of this repository**; ask its owner for
-the address and an account. Details: [docs/PLAYING.md](docs/PLAYING.md#online-play).
+and `password`. Play on the **Sypherx316 server**: [open an issue](https://github.com/Sypherx316/TheBigs2-Online/issues/new) to ask for an account and the
+address (they are sent in private; do not post passwords). Details: [docs/PLAYING.md](docs/PLAYING.md#online-play).
 
 ## Building
 
