@@ -28,13 +28,19 @@
 
 #include "achievement_list.h"
 #include "app_services.h"
+#include "avatar.h"
 #include "first_launch.h"
+#include "gamertag_prompt.h"
 #include "game_settings.h"
 #include "main_menu_entry.h"
+#include "online.h"
 #include "online_menu.h"
+#include "test_pad.h"
 #include "prompt.h"
 #include "settings.h"
 #include "settings_menu.h"
+#include "game_font.h"
+#include "social.h"
 #include "ui_theme.h"
 #if defined(TB2_RENDER_TRACE)
 #include "render_trace.h"
@@ -106,6 +112,23 @@ class Thebigs2App final : public rex::app::TitleApp, public rex::ui::IUIEventLis
     while (!game_ready_.load() && RunFrame()) {
     }
     return game_ready_.load() && SetGameRoot(ExtractedDir());
+  }
+
+  // Before the launch, once: asks for a Gamertag while none is saved. It is the
+  // profile's name from then on (a user_name set in the config file or the command line
+  // still wins; saves don't depend on it). False when the game was closed instead.
+  bool PrepareGamertag() {
+    if (tb2::Settings().online_name.Get().empty() && tb2::UI() && !tb2::UI()->IsHeadless()) {
+      tb2::ShowGamertagPrompt(config_path_);
+      while (tb2::GamertagPromptOpen()) {
+        if (!RunFrame()) return false;
+      }
+    }
+    if (const std::string name = tb2::Settings().online_name.Get();
+        tb2::online::CheckName(name).empty()) {
+      SetDefault("kernel.user_name", name);
+    }
+    return true;
   }
 
  protected:
@@ -236,6 +259,10 @@ class Thebigs2App final : public rex::app::TitleApp, public rex::ui::IUIEventLis
     tb2::InitMainMenuEntries([] { tb2::RequestQuit("main menu"); });
     tb2::InitSettingsMenu(config_path_);
     tb2::InitOnlineMenu(config_path_);
+    tb2::InitSocial(config_path_.parent_path());
+    tb2::gamefont::SetGameRoot(GetTitleRuntime().GetTitlePaths().game_root.Get());
+    tb2::SetAvatarGameRoot(GetTitleRuntime().GetTitlePaths().game_root.Get());
+    tb2::StartTestPad();
     TB2_InitRenderDocCapture();
 #if defined(TB2_RENDER_TRACE)
     TB2TraceInit(GetTitleRuntime().GetTitlePaths().game_root.Get().parent_path() / "traces");
@@ -408,7 +435,8 @@ class Thebigs2App final : public rex::app::TitleApp, public rex::ui::IUIEventLis
 };
 
 int GameMain(Thebigs2App& app, const rex::CLIArgList& args) {
-  if (app.Init(args) && app.PrepareGame() && app.LaunchTitle()) {
+  if (app.Init(args) && app.PrepareGame() && app.PrepareGamertag() &&
+      app.LaunchTitle()) {
     app.Run();
   }
   return app.Shutdown();

@@ -13,3 +13,7 @@ out/
 build/
 CMakeUserPresets.json
 *.bak
+
+# Saved accounts (passwords)
+openjam_accounts.ini
+openjam_online.ini

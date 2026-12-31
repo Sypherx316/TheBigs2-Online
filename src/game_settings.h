@@ -25,6 +25,10 @@ class GameSettings final : public rex::SettingOwner {
               "Disc image (.iso) to extract the game from on first launch; preselected on the "
               "setup screen");
 
+  // Online.
+  REX_SETTING(std::string, avatar_player, "0",
+              "Player whose photo replaces the \"?\" picture in online screens; 0 = none");
+
   // Display.
   REX_SETTING(std::string, display_resolution, "desktop",
               "Output resolution: 'desktop' or WIDTHxHEIGHT (e.g. 1920x1080). Window size when "
@@ -61,6 +65,8 @@ class GameSettings final : public rex::SettingOwner {
               "Frame rate in matches: 30 (the game's own cap) or 60",
               rex::Range{1, 240});
   REX_SETTING(bool, fps_60, false, "Old name for frame_rate = 60");
+  REX_SETTING(bool, online_fps_60, false,
+              "Online matches at 60 fps (experimental; both players must have the same value)");
 
   // Controls.
   REX_SETTING(std::string, button_icons, "xbox",

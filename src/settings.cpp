@@ -2,6 +2,7 @@
 
 #include "settings.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -1007,6 +1008,22 @@ std::atomic<double> g_output_aspect{0.0};
 // ApplyAspectSettings, read by the render hook on guest threads every draw.
 std::atomic<double> g_ultrawide{0.0};
 
+// A window as big as the screen looks like fullscreen (title bar and borders
+// fall outside it): shrink it, keeping its shape, until all of it shows.
+void FitWindow(SDL_Window* win, int& w, int& h) {
+  SDL_Rect area{};
+  if (!SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(win), &area)) return;
+  int top = 0, left = 0, bottom = 0, right = 0;
+  if (!SDL_GetWindowBordersSize(win, &top, &left, &bottom, &right) || !top) {
+    top = 32;  // not known yet: a title bar's worth
+  }
+  const int room_w = area.w - left - right, room_h = area.h - top - bottom;
+  if (w <= 0 || h <= 0 || room_w <= 0 || room_h <= 0 || (w <= room_w && h <= room_h)) return;
+  const double scale = std::min(double(room_w) / w, double(room_h) / h) * 0.9;
+  w = int(w * scale);
+  h = int(h * scale);
+}
+
 bool DisplayEventWatch(void*, SDL_Event* e) {
   // PIXEL_SIZE_CHANGED is in here for aspect_ratio = "ultrawide": a resized
   // window changes the shape the camera has to be widened to.
@@ -1045,6 +1062,7 @@ bool RefreshOutputAspect() {
 
 void ApplyDisplaySettings(bool startup) {
   if (SDL_Window* win = GameWindow()) {
+    if (startup) SDL_SyncWindow(win);  // a fullscreen switch just asked for
     // SDL keeps the exclusive mode with the window and uses it whenever the
     // window is fullscreen, so this is safe while a fullscreen switch is pending.
     if (SettingText("ui.fullscreen") == "true" ||
@@ -1053,6 +1071,7 @@ void ApplyDisplaySettings(bool startup) {
     } else if (startup) {
       int w = 0, h = 0;
       if (ParseResolution(w, h)) {
+        FitWindow(win, w, h);
         SDL_SetWindowSize(win, w, h);
         REXLOG_INFO("Window size {}x{}", w, h);
         SDL_SetWindowPosition(win, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
