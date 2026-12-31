@@ -350,6 +350,7 @@ class Social : public rex::ui::DialogBase {
     chosen_ = rows.empty() ? 0 : std::clamp(chosen_, 0, int(rows.size()) - 1);
     editions_ = snap.editions;
     Pending(snap);
+    loaded_ = snap.loaded;
     Pad(rows, buttons);
     if (asking_.empty()) Keyboard(rows);
     Notice(io, snap);
@@ -478,6 +479,14 @@ class Social : public rex::ui::DialogBase {
       if (!g_notice.empty()) Toast(g_notice), g_notice.clear();
     }
     for (const auto& answer : net::TakeAnswers()) Toast(answer);
+    // Once each time it happens: ask what to do. Also when the server refuses the saved
+    // password, or there would be no way to another account without finding this window.
+    if (!snap.elsewhere && snap.state == net::State::kSignedIn) asked_elsewhere_ = false;
+    const bool refused = snap.state == net::State::kSignedOut && snap.error.starts_with("Wrong user name");
+    if ((snap.elsewhere || refused) && !asked_elsewhere_) {
+      asked_elsewhere_ = true;
+      OpenAccountScreen(g_dir);
+    }
     if (snap.loaded) {
       std::set<std::string> present;
       const auto news = [&](const std::string& key, const std::string& text) {
@@ -552,6 +561,12 @@ class Social : public rex::ui::DialogBase {
   }
 
   void Accept(const std::vector<Row>& rows) {
+    if (!loaded_) {  // not signed in: there are no rows, only the way to another account
+      Shut();
+      draining_ = true;
+      OpenAccountScreen(g_dir);
+      return;
+    }
     if (rows.empty()) return;
     const Row& row = rows[size_t(chosen_)];
     switch (row.kind) {
@@ -927,6 +942,7 @@ class Social : public rex::ui::DialogBase {
       } else {
         Text(dl, fit, TextFont(), 16, mid, 330, kQuiet, snap.error.empty() ? "Connecting..." : snap.error, 1);
       }
+      Text(dl, fit, TextFont(), 16, mid, 390, kName, "A / Enter: switch user", 1);
       Text(dl, fit, TextFont(), 14, mid, 698, kQuiet, "B / Esc: close", 1);
       return;
     }
@@ -1232,7 +1248,7 @@ class Social : public rex::ui::DialogBase {
   std::string typed_, toast_, asking_, pending_, pending_room_, block_ask_, confirm_, dm_to_;
   double block_until_ = 0.0, confirm_until_ = 0.0, asked_at_ = 0.0;
   double toast_until_ = 0.0, message_until_ = 0.0;
-  bool hinted_ = false;
+  bool hinted_ = false, asked_elsewhere_ = false, loaded_ = false;
   std::set<std::string> seen_, answered_, answered_room_;
   std::map<std::string, unsigned> invite_numbers_;
   std::map<std::string, std::string> last_direct_, editions_;
