@@ -39,6 +39,7 @@
 #include "online_menu.h"
 #include "test_pad.h"
 #include "prompt.h"
+#include "save_sync.h"
 #include "settings.h"
 #include "settings_menu.h"
 #include "game_font.h"
@@ -136,6 +137,17 @@ class Thebigs2App final : public rex::app::TitleApp, public rex::ui::IUIEventLis
     if (const std::string name = tb2::Settings().online_name.Get();
         tb2::online::CheckName(name).empty()) {
       SetDefault("kernel.user_name", name);
+    }
+    return true;
+  }
+
+  // Before the launch: the account's saved progress (save_sync.cpp). False when
+  // the game was closed while it was being checked.
+  bool PrepareSave() {
+    if (!tb2::OnlineAvailable()) return true;
+    tb2::SaveSyncStart(REX_PATHS().user_root.Get());
+    while (tb2::SaveSyncBusy()) {
+      if (!RunFrame()) return false;
     }
     return true;
   }
@@ -315,6 +327,7 @@ class Thebigs2App final : public rex::app::TitleApp, public rex::ui::IUIEventLis
   }
 
   void OnShutdown() override {
+    tb2::SaveSyncStop();
     stop_poller_.store(true, std::memory_order_relaxed);
     if (pad_poller_.joinable()) pad_poller_.join();
     event_listener_ = rex::ScopeGuard();
@@ -463,7 +476,7 @@ class Thebigs2App final : public rex::app::TitleApp, public rex::ui::IUIEventLis
 };
 
 int GameMain(Thebigs2App& app, const rex::CLIArgList& args) {
-  if (app.Init(args) && app.PrepareGame() && app.PrepareGamertag() &&
+  if (app.Init(args) && app.PrepareGame() && app.PrepareGamertag() && app.PrepareSave() &&
       app.LaunchTitle()) {
     app.Run();
   }

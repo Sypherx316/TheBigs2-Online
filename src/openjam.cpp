@@ -156,8 +156,8 @@ void LoadResults(Shared& s) {
   }
 }
 
-// POST /amigos. Returns the HTTP status (0 if the server can't be reached).
-int Post(const Account& account, const std::string& body, std::string* out) {
+// POST to the server. Returns the HTTP status (0 if it can't be reached).
+int Post(const Account& account, const std::string& body, std::string* out, const char* path = "/amigos") {
   out->clear();
   addrinfo hints{};
   hints.ai_family = AF_INET;
@@ -203,7 +203,7 @@ int Post(const Account& account, const std::string& body, std::string* out) {
     close_socket();
     return 0;
   }
-  const std::string request = "POST /amigos HTTP/1.1\r\nHost: " + account.server +
+  const std::string request = std::string("POST ") + path + " HTTP/1.1\r\nHost: " + account.server +
                               "\r\nConnection: close\r\nContent-Type: application/json\r\n"
                               "Content-Length: " +
                               std::to_string(body.size()) + "\r\n\r\n" + body;
@@ -224,7 +224,7 @@ int Post(const Account& account, const std::string& body, std::string* out) {
   char buffer[4096];
   for (;;) {
     const auto n = recv(s, buffer, sizeof(buffer), 0);
-    if (n <= 0 || raw.size() > (1u << 18)) break;
+    if (n <= 0 || raw.size() > (1u << 21)) break;
     raw.append(buffer, static_cast<size_t>(n));
   }
   close_socket();
@@ -555,6 +555,20 @@ void Begin(Shared& s, const Account& account) {
 }
 
 }  // namespace
+
+int Request(const Account& account, const char* path, const std::string& body, std::string* out) {
+#ifdef _WIN32
+  WSADATA data;
+  WSAStartup(MAKEWORD(2, 2), &data);
+#endif
+  return Post(account, body, out, path);
+}
+
+std::string Device() {
+  Shared& s = S();
+  std::lock_guard lock(s.lock);
+  return s.device;
+}
 
 void Init(std::filesystem::path ini_path) {
   Shared& s = S();

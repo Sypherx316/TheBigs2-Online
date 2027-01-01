@@ -97,6 +97,11 @@ struct Status {
   unsigned message_seq = 0;
 };
 
+// One blocking HTTP POST to the account's server (0 if it can't be reached).
+int Request(const Account& account, const char* path, const std::string& body, std::string* out);
+// This device's id, as sent when signing in.
+std::string Device();
+
 // Once, at startup.
 void Init(std::filesystem::path ini_path);
 // This machine's LAN address, for friends on the same network.

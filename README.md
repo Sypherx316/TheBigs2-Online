@@ -340,3 +340,11 @@ again.
 
 The port's own code is public domain ([Unlicense](LICENSE)). The game itself,
 the fonts and the SDK keep their own terms; see [LICENSE](LICENSE).
+
+## Your save
+
+Your saved progress follows your account, so you can go on from another computer or the
+console: it is checked when the game starts and uploaded while you play. When the account and
+the device have different saves, you are asked which one to keep, and a copy of the local one is
+made first in `sync_backup/`, next to your saves.
+
