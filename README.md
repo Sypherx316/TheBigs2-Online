@@ -129,6 +129,11 @@ Fill in `config/openjam_online.ini` (created on the first run) with `server`, `p
 and `password`. Play on the **Sypherx316 server**: [open an issue](https://github.com/Sypherx316/TheBigs2-Online/issues/new) to ask for an account and the
 address (they are sent in private; do not post passwords). Details: [docs/PLAYING.md](docs/PLAYING.md#online-play).
 
+Your saved progress follows your account, so you can go on from another computer or the
+console: it is checked when the game starts and uploaded while you play. When the account and
+the device have different saves, you are asked which one to keep, and a copy of the local one is
+made first in `sync_backup/`, next to your saves.
+
 ## Building
 
 Follow [docs/BUILDING.md](docs/BUILDING.md), with one extra step: apply our two small SDK

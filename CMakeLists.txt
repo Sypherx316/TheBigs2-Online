@@ -51,6 +51,7 @@ set(THEBIGS2_SOURCES
     src/openjam.cpp
     src/accounts.cpp
     src/account_screen.cpp
+    src/save_sync.cpp
     src/relay.cpp
     src/social.cpp
     src/game_font.cpp
